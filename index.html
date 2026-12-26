@@ -37,13 +37,30 @@ button{border-radius:6px}
 .day.we{background:#e8eaea}.day.today{background:#d8f0e1;box-shadow:inset 0 3px var(--acc)}
 .bk{top:5px;height:43px;color:#1c1c1c;border-radius:0}
 .paid{background:#96d5a8}.part{background:#e3dd97}.debt{background:#dd7f7f}
+
+/* компактная шахматка */
+body{background:#fff}
+header{flex-wrap:nowrap;gap:2px;padding:6px 8px}
+header b{font-size:15px;line-height:1.25}header b small{display:block;font-weight:400;font-size:12px;letter-spacing:0;color:#666}
+header button{border:0;background:none;padding:4px 5px;font-size:10px;color:#444}
+header button i{display:block;font-style:normal;font-size:20px;line-height:24px}
+header .main{background:none;color:var(--acc)}
+#msg:empty{display:none}
+#scroll{max-height:calc(100vh - 62px);max-height:calc(100dvh - 62px)}
+.line{height:46px;border:0}.line.head{height:52px;border-bottom:1px solid var(--line)}
+.room{width:72px;font-size:12px;border-bottom:1px solid var(--line)}
+.day{width:48px;border-bottom:1px solid var(--line)}
+.head .day{padding-top:5px;font-size:10px}.head .day b{font-size:18px}
+.day.today{background:#e3f4e9;box-shadow:none}.head .day.we,.head .day.today{box-shadow:inset 0 3px #333}
+.head .day.today{box-shadow:inset 0 3px var(--acc)}
+.bk{top:2px;height:42px;font-size:12px}
 </style></head><body>
 <div id="login"><h1 style="font:34px Georgia,serif;letter-spacing:.2em">MANSION</h1>
 <label>Email<input id="email" type="email" autocomplete="username"></label>
 <label>Пароль<input id="pass" type="password" autocomplete="current-password"></label>
 <div class="act"><button class="main" id="enter">Войти</button></div><p id="lerr" role="alert"></p></div>
 <div id="app" hidden>
-<header><b>MANSION</b><button class="main" id="add">Новая бронь</button><button id="now">Сегодня</button><button id="find">Гости</button><button id="exit">Выйти</button></header>
+<header><b>MANSION<small id="range"></small></b><button class="main" id="add"><i>＋</i>Бронь</button><button id="find"><i>⌕</i>Гости</button><button id="now"><i>◉</i>Сегодня</button><button id="money"><i>Σ</i>Оплаты</button><button id="exit"><i>⎋</i>Выйти</button></header>
 <p id="msg" role="status"></p><div id="scroll"></div></div>
 <dialog id="card">
 <label>Гость<input id="guest"></label><label>Телефон<input id="phone" type="tel"></label>
@@ -58,13 +75,14 @@ button{border-radius:6px}
 <div class="act"><button class="main" id="save">Сохранить</button><button id="close">Закрыть</button><button id="del">Удалить</button></div>
 </dialog>
 <dialog id="guests"><input id="q" placeholder="Имя или телефон" style="width:100%"><div id="results"></div><div class="act"><button id="gclose">Закрыть</button></div></dialog>
+<dialog id="pay"><label>Заезды с<input id="pfrom" type="date"></label><label>по<input id="pto" type="date"></label><div id="preport"></div><div class="act"><button id="pclose">Закрыть</button></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // ЗАПОЛНИТЕ: Supabase → Project Settings → API (только anon / publishable ключ!)
 const SUPABASE_URL='https://opjmkjifpflvvabcwedz.supabase.co';
 const SUPABASE_KEY='sb_publishable_RApxuOOANy-KhjC-nBoB6A_lAp9wWq8';
 
-const $=id=>document.getElementById(id),W=60,DAY=864e5,T='mansion_bookings';
+const $=id=>document.getElementById(id),W=48,DAY=864e5,T='mansion_bookings';
 const F=['guest','phone','room','check_in','check_out','price','paid','status','note'];
 let sb,rows=[],cur=null,first=0;
 const iso=t=>new Date(t).toISOString().slice(0,10),ms=s=>Date.parse(s);
@@ -87,10 +105,11 @@ function draw(){
  let h='<div class="line head"><div class="room">№</div>'+days.map(d=>`<div class="${cls(d)}">${new Date(d).toLocaleDateString('ru',{weekday:'short',timeZone:'UTC'})}<b>${+d.slice(8)}</b>${new Date(d).toLocaleDateString('ru',{month:'short',timeZone:'UTC'})}</div>`).join('')+'</div>';
  for(let r=1;r<=15;r++){
   h+=`<div class="line"><div class="room">Номер ${r}</div><div class="track">`+days.map(d=>`<button class="${cls(d)}" data-new="${r},${d}" aria-label="Номер ${r}, ${ru(d)}"></button>`).join('')+
-  rows.filter(b=>b.room===r&&b.status!=='cancelled').map(b=>`<button class="bk ${due(b)<=0?'paid':b.paid>0?'part':'debt'}" data-id="${b.id}" style="left:${(ms(b.check_in)-first)/DAY*W+W/2-5}px;width:${(ms(b.check_out)-ms(b.check_in))/DAY*W+10}px">${b.status==='in'?'✓ ':''}${esc(b.guest)}</button>`).join('')+'</div></div>';
+  rows.filter(b=>b.room===r&&b.status!=='cancelled').map(b=>`<button class="bk ${b.price>0&&due(b)<=0?'paid':b.paid>0?'part':'debt'}" data-id="${b.id}" style="left:${(ms(b.check_in)-first)/DAY*W+W/2-5}px;width:${(ms(b.check_out)-ms(b.check_in))/DAY*W+10}px">${b.status==='in'?'✓ ':''}${esc(b.guest)}</button>`).join('')+'</div></div>';
  }
  $('scroll').innerHTML=h;
  if(was)$('scroll').scrollLeft=old+(was-first)/DAY*W;else toToday();
+ range();
 }
 const toToday=()=>$('scroll').scrollLeft=(ms(today())-first)/DAY*W-W;
 const form=()=>{const o={};F.forEach(k=>o[k]=$(k).value.trim());o.room=+o.room;o.price=+o.price;o.paid=+o.paid;return o};
@@ -126,6 +145,12 @@ document.onclick=e=>{const t=e.target.closest('[data-id],[data-new]');if(!t)retu
 $('room').innerHTML=Array.from({length:15},(_,i)=>`<option>${i+1}</option>`).join('');
 $('card').oninput=sum;$('close').onclick=()=>$('card').close();$('gclose').onclick=()=>$('guests').close();
 $('add').onclick=()=>open(null);$('now').onclick=toToday;$('find').onclick=()=>{search();$('guests').showModal()};$('q').oninput=search;
+function range(){const i=Math.max(0,Math.floor($('scroll').scrollLeft/W+.5)),f=t=>new Date(t).toLocaleDateString('ru',{day:'numeric',month:'short',timeZone:'UTC'});$('range').textContent=f(first+i*DAY)+' – '+f(first+(i+6)*DAY)}
+$('scroll').onscroll=range;
+function report(){const l=rows.filter(b=>b.status!=='cancelled'&&b.check_in>=$('pfrom').value&&b.check_in<=$('pto').value),add=f=>l.reduce((s,b)=>s+f(b),0),full=b=>b.price>0&&due(b)<=0;
+ $('preport').innerHTML=[['🟢 Оплачены полностью',add(b=>full(b)?+b.paid:0)],['🟡 Предоплаты',add(b=>full(b)?0:+b.paid)],['Всего получено',add(b=>+b.paid)],['🔴 Долг',add(b=>Math.max(0,due(b)))]].map(([k,v])=>`<p class="it">${k}: <b>${v} сом</b></p>`).join('')}
+$('money').onclick=()=>{$('pfrom').value=today().slice(0,8)+'01';$('pto').value=today();report();$('pay').showModal()};
+$('pay').oninput=report;$('pclose').onclick=()=>$('pay').close();
 async function start(){
  try{const u=ok(await sb.auth.getUser()).user;
   if(!ok(await sb.from('mansion_staff').select('user_id').eq('user_id',u.id)).length){await sb.auth.signOut();return $('lerr').textContent='Этот аккаунт не добавлен в сотрудники.'}
